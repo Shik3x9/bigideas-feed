@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Лента</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#fff;--fg:#0f0f0f;--sub:#606060;--chip:#f2f2f2;--line:#e5e5e5;--pick:#e62117;--ok:#1a9e45;--no:#c62828}
+@media (prefers-color-scheme:dark){:root{--bg:#0f0f0f;--fg:#f1f1f1;--sub:#aaa;--chip:#272727;--line:#303030}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.35 Roboto,-apple-system,"Segoe UI",Arial,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 12px 0}
+.top{display:flex;align-items:center;gap:6px;font-weight:700;font-size:19px;letter-spacing:-.5px}
+.logo{width:28px;height:20px;border-radius:6px;background:#f00;display:grid;place-items:center}
+.logo:after{content:"";border-left:8px solid #fff;border-top:5px solid transparent;border-bottom:5px solid transparent;margin-left:2px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;background:var(--chip);border-radius:8px;padding:6px 12px;font-weight:500}
+.chip.on{background:var(--fg);color:var(--bg)}
+.hint{font-size:13px;color:var(--sub);padding:0 12px 10px;border-bottom:1px solid var(--line)}
+.hint b{color:var(--fg)}
+main{padding-bottom:90px}
+.card{position:relative;padding-bottom:16px;cursor:pointer}
+.thumb{position:relative;aspect-ratio:16/9;background:var(--chip);overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.dur{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.8);color:#fff;font-size:12px;font-weight:500;padding:1px 4px;border-radius:4px}
+.meta{display:flex;gap:12px;padding:12px 12px 0}
+.ava{flex:none;width:36px;height:36px;border-radius:50%;background:var(--chip);object-fit:cover}
+.t{font-size:15px;font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.s{color:var(--sub);font-size:12px;margin-top:3px}
+.badge{display:none;position:absolute;left:10px;top:10px;min-width:30px;height:30px;padding:0 8px;border-radius:15px;background:var(--pick);color:#fff;font-weight:700;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.card.picked .thumb{outline:4px solid var(--pick);outline-offset:-4px}
+.card.picked .badge{display:flex}
+/* шаг 2 */
+.rate{padding:12px 12px 100px}
+.rate h2{font-size:18px;margin:6px 0 4px}
+.rate p{color:var(--sub);margin:0 0 14px;font-size:13px}
+.r{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:14px}
+.r .thumb{aspect-ratio:16/9}
+.r .t{padding:10px 12px 0}
+.tag{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.75);color:#fff;font-size:12px;padding:2px 8px;border-radius:10px}
+.btns{display:flex;gap:8px;padding:10px 12px 12px}
+.btns button{flex:1;border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:10px;padding:10px;font-size:15px;font-weight:500}
+.btns .y.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.btns .n.on{background:var(--no);border-color:var(--no);color:#fff}
+.fallback{position:fixed;left:12px;right:12px;bottom:12px;z-index:9;border:0;border-radius:12px;padding:14px;background:#2481cc;color:#fff;font-size:16px;font-weight:600}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><span class="logo"></span>Лента</div>
+  <div class="chips"><span class="chip on">Все</span><span class="chip">Книги</span><span class="chip">Психология</span><span class="chip">Саморазвитие</span><span class="chip">Аудиокниги</span><span class="chip">Недавно опубликованные</span></div>
+</header>
+<div class="hint" id="hint">Листай как обычный YouTube. <b>Нажми на ролики, которые открыл бы.</b> Порядок нажатий важен: первый — самый желанный.</div>
+<main id="feed"></main>
+<section id="rate" class="rate hidden"></section>
+<button id="fb" class="fallback hidden"></button>
+<script>
+const tg = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData ? Telegram.WebApp : null;
+const t0 = Date.now();
+let data, picks = [], verdict = {}, step = 1;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function mainBtn(text, onClick, enabled = true) {
+  if (tg) {
+    tg.MainButton.offClick(tg.__h || (() => {}));
+    tg.__h = onClick;
+    tg.MainButton.setParams({text, is_visible: true, is_active: enabled});
+    tg.MainButton.onClick(onClick);
+  } else {
+    const b = $("#fb"); b.textContent = text; b.onclick = onClick; b.disabled = !enabled;
+    b.style.opacity = enabled ? 1 : .5; b.classList.remove("hidden");
+  }
+}
+
+function card(it, i) {
+  const d = document.createElement("div");
+  d.className = "card"; d.dataset.i = i;
+  d.innerHTML = `<div class="thumb"><img loading="lazy" src="${esc(it.img)}" alt="">
+    ${it.duration ? `<span class="dur">${esc(it.duration)}</span>` : ""}<span class="badge"></span></div>
+    <div class="meta"><img class="ava" src="${esc(it.avatar)}" alt="" onerror="this.style.visibility='hidden'">
+    <div><div class="t">${esc(it.title)}</div><div class="s">${esc(it.channel)}${it.age ? " · " + esc(it.age) : ""}</div></div></div>`;
+  d.onclick = () => toggle(i, d);
+  return d;
+}
+
+function toggle(i, el) {
+  const k = picks.indexOf(i);
+  if (k >= 0) picks.splice(k, 1); else picks.push(i);
+  document.querySelectorAll(".card").forEach(c => {
+    const n = picks.indexOf(+c.dataset.i);
+    c.classList.toggle("picked", n >= 0);
+    c.querySelector(".badge").textContent = n >= 0 ? n + 1 : "";
+  });
+  tg && tg.HapticFeedback && tg.HapticFeedback.selectionChanged();
+  mainBtn(picks.length ? `Дальше (выбрано ${picks.length})` : "Ничего не открыл бы → дальше", toStep2);
+}
+
+function toStep2() {
+  step = 2;
+  $("#feed").classList.add("hidden"); $("#hint").classList.add("hidden");
+  document.querySelector("header .chips").classList.add("hidden");
+  const ours = data.items.map((it, i) => ({...it, i})).filter(it => it.kind === "ours").sort((a, b) => a.n - b.n);
+  const clicked = new Set(picks);
+  $("#rate").innerHTML = `<h2>Наши варианты</h2>
+    <p>Из ${data.items.length} роликов в ленте ${ours.length} были наши. Отметь про каждый: берём или нет.
+    Ты открыл бы наших: ${picks.filter(i => data.items[i].kind === "ours").length} из ${picks.length}.</p>` +
+    ours.map(it => `<div class="r" data-n="${it.n}"><div class="thumb"><img src="${esc(it.img)}" alt="">
+      <span class="tag">№${it.n}${clicked.has(it.i) ? " · ты нажал (" + (picks.indexOf(it.i) + 1) + "-м)" : ""}</span></div>
+      <div class="t">${esc(it.title)}</div>
+      <div class="btns"><button class="y">✅ Берём</button><button class="n">❌ Не берём</button></div></div>`).join("");
+  document.querySelectorAll(".r").forEach(r => {
+    const n = +r.dataset.n;
+    r.querySelector(".y").onclick = () => setV(r, n, 1);
+    r.querySelector(".n").onclick = () => setV(r, n, 0);
+  });
+  $("#rate").classList.remove("hidden");
+  window.scrollTo(0, 0);
+  updSend();
+}
+
+function setV(r, n, v) {
+  verdict[n] = verdict[n] === v ? undefined : v;
+  if (verdict[n] === undefined) delete verdict[n];
+  r.querySelector(".y").classList.toggle("on", verdict[n] === 1);
+  r.querySelector(".n").classList.toggle("on", verdict[n] === 0);
+  tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light");
+  updSend();
+}
+
+function updSend() {
+  const total = data.items.filter(it => it.kind === "ours").length, done = Object.keys(verdict).length;
+  mainBtn(done < total ? `Отправить (оценено ${done} из ${total})` : "Отправить", send);
+}
+
+function send() {
+  const ser = i => { const it = data.items[i]; return it.kind === "ours" ? "o" + it.n : "t" + it.k; };
+  const out = {feed: data.id, c: picks.map(ser),
+    y: Object.keys(verdict).filter(n => verdict[n] === 1).map(Number),
+    x: Object.keys(verdict).filter(n => verdict[n] === 0).map(Number),
+    sec: Math.round((Date.now() - t0) / 1000)};
+  const s = JSON.stringify(out);
+  if (tg) tg.sendData(s); else alert("Ушло бы в бот:\n" + s);
+}
+
+fetch("feed.json?" + Date.now()).then(r => r.json()).then(d => {
+  data = d;
+  const f = $("#feed");
+  d.items.forEach((it, i) => f.appendChild(card(it, i)));
+  if (tg) { tg.ready(); tg.expand(); }
+  mainBtn("Ничего не открыл бы → дальше", toStep2);
+}).catch(e => { $("#feed").textContent = "Не загрузилась лента: " + e; });
+</script>
+</body>
+</html>
