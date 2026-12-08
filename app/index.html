@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Канал</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#f7f8fa);--text:var(--tg-theme-text-color,#20232a);--hint:var(--tg-theme-hint-color,#858b96);--link:var(--tg-theme-link-color,#2481cc);--button:var(--tg-theme-button-color,#2481cc);--secondary:var(--tg-theme-secondary-bg-color,#fff);--line:color-mix(in srgb,var(--hint) 20%,transparent)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button{font:inherit;cursor:pointer}main{max-width:560px;margin:auto;padding:20px 16px calc(28px + env(safe-area-inset-bottom))}h1{font-size:27px;line-height:1.15;margin:0 0 7px}.muted{color:var(--hint)}.small{font-size:12px}.header{display:flex;align-items:start;justify-content:space-between;margin-bottom:19px}.refresh{border:0;background:var(--secondary);color:var(--link);width:35px;height:35px;border-radius:11px;font-size:23px;line-height:1}.tabs{display:flex;background:var(--secondary);padding:4px;border-radius:13px;margin-bottom:17px}.tabs button,.sort button{border:0;background:none;color:var(--hint);border-radius:9px;padding:8px 12px;flex:1}.tabs button.active,.sort button.active{background:var(--button);color:var(--tg-theme-button-text-color,#fff)}.summary,.work{background:var(--secondary);border-radius:12px;padding:13px 15px;margin-bottom:10px}.summary{display:flex;gap:12px;justify-content:space-between}.summary>div{flex:1}.summary b{display:block;font-size:14px}.summary span{color:var(--hint);font-size:12px}.work{font-size:13px}.past{border:0;background:none;color:var(--link);padding:9px 0 5px;margin-bottom:3px}.week{margin-top:20px}.week h2{color:var(--hint);font-size:13px;font-weight:600;margin:0 0 9px;text-transform:capitalize}.card{width:100%;display:flex;gap:12px;text-align:left;background:var(--secondary);border:1px solid transparent;border-radius:12px;padding:10px;margin-bottom:9px;color:var(--text)}.card.today,.free.today{border-color:var(--button)}.thumb{display:block;width:40%;aspect-ratio:16/9;object-fit:cover;flex:none;border-radius:8px;background:var(--bg)}.placeholder{display:flex;align-items:center;justify-content:center;color:var(--hint);font-size:22px}.cardbody{min-width:0;flex:1}.date{font-size:12px;font-weight:600;margin-bottom:5px}.chip{display:inline-block;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:600;margin-bottom:5px}.money{color:#20824c;background:#e3f5e9}.people{color:#2866aa;background:#e5f0ff}.mind{color:#7643a9;background:#f0e9fa}.other{color:var(--hint);background:var(--bg)}.book{font-size:14px;font-weight:700;line-height:1.25;margin-bottom:3px}.title{color:var(--hint);font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.status{font-size:12px;margin-top:7px}.free{width:100%;border:1px dashed var(--line);border-radius:10px;background:transparent;color:var(--hint);text-align:left;padding:10px 12px;margin-bottom:9px;font-size:13px}.sort{display:flex;gap:4px;background:var(--secondary);border-radius:12px;padding:4px;margin-bottom:13px}.sort button{font-size:13px;padding:7px 4px}.video-row{display:flex;gap:11px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);padding:11px 1px}.video-row .thumb{width:90px;align-self:start}.video-info{flex:1;min-width:0}.video-name{font-weight:700;font-size:14px}.video-main{font-size:17px;font-weight:700;margin:3px 0}.video-hints{color:var(--hint);font-size:12px;line-height:1.6}.error{min-height:80vh;display:grid;place-items:center;text-align:center;color:var(--hint)}@media(max-width:370px){.card{gap:9px}.thumb{width:37%}.summary{display:block}.summary>div+div{margin-top:7px}}
+</style>
+</head>
+<body><main id="app"></main>
+<script>
+(()=>{'use strict';
+const tg=window.Telegram?.WebApp;try{tg?.ready();tg?.expand()}catch{}
+const app=document.getElementById('app');
+const months=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const days=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+const fmt=n=>Number(n||0).toLocaleString('ru-RU').replace(/\u00a0/g,'\u202f');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=s=>String(s||'').slice(0,10);
+const utcDate=s=>{const [y,m,d]=ymd(s).split('-').map(Number);return new Date(Date.UTC(y,m-1,d))};
+const add=(d,n)=>new Date(d.getTime()+n*86400000);
+const iso=d=>d.toISOString().slice(0,10);
+const dow=s=>days[utcDate(s).getUTCDay()];
+const dateShort=s=>`${dow(s)} ${ymd(s).slice(8,10)}.${ymd(s).slice(5,7)}`;
+const dateTime=s=>`${dateShort(s)}, ${String(s).slice(11,16)}`;
+const weekStart=s=>{const d=utcDate(s);return add(d,-(d.getUTCDay()+6)%7)};
+const weekLabel=d=>{const e=add(d,6),a=d.getUTCDate(),b=e.getUTCDate();return d.getUTCMonth()===e.getUTCMonth()?`${a}–${b} ${months[e.getUTCMonth()]}`:`${a} ${months[d.getUTCMonth()]} – ${b} ${months[e.getUTCMonth()]}`};
+const duration=s=>`${Math.floor((Number(s)||0)/60)}:${String((Number(s)||0)%60).padStart(2,'0')}`;
+const chip=r=>{let cls=r==='Деньги'?'money':r==='Люди'?'people':r==='Голова'?'mind':'other';return `<span class="chip ${cls}">${esc(r)}</span>`};
+const thumb=v=>typeof v.thumb==='string'&&v.thumb.startsWith('data:image/')?`<img class="thumb" loading="lazy" src="${esc(v.thumb)}" alt="">`:'<div class="thumb placeholder" aria-hidden="true">▶</div>';
+const open=v=>{if(!/^https:\/\/(www\.)?(youtu\.be|youtube\.com)\//i.test(v.url||''))return;try{tg?.openLink?v&&tg.openLink(v.url):window.open(v.url,'_blank','noopener')}catch{window.open(v.url,'_blank','noopener')}};
+let data,tab='calendar',sort='new',showPast=false;
+const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+function calendar(){const now=today(),start=weekStart(now),entries=[...(data.videos||[]).filter(v=>v.at).map(v=>({date:ymd(v.at),video:v})),...(data.free||[]).map(f=>({date:f.date,free:f}))].sort((a,b)=>a.date.localeCompare(b.date)||Number(!!a.free)-Number(!!b.free));
+const future=entries.filter(e=>e.date>=now),lastPlanned=(data.videos||[]).filter(v=>v.state==='planned'&&v.at).map(v=>ymd(v.at)).sort().at(-1);
+const nearest=(data.free||[]).filter(f=>f.date>=now).sort((a,b)=>a.date.localeCompare(b.date))[0];
+let html=`<div class="summary"><div><b>Запас: ${fmt(data.stock)} роликов${lastPlanned?` (до ${lastPlanned.slice(8,10)}.${lastPlanned.slice(5,7)})`:''}</b></div><div><b>Пустых слотов: ${future.filter(e=>e.free).length}</b><span>${nearest?`ближайший ${dateShort(nearest.date)}`:'ближайших нет'}</span></div></div>`;
+if(data.work?.length)html+=`<div class="work"><b>В работе:</b> ${data.work.map(w=>`${esc(w.book)} · ${esc(w.rubric)}`).join('; ')}</div>`;
+if(entries.some(e=>e.date<iso(start)))html+=`<button class="past" id="past">${showPast?'скрыть вышедшие':'показать вышедшие'}</button>`;
+let visible=entries.filter(e=>showPast||e.date>=iso(start));if(!showPast){const last=visible.at(-1)?.date;visible=visible.filter(e=>!last||e.date<=last)}
+let current='';for(const e of visible){const ws=weekStart(e.date),key=iso(ws);if(key!==current){current=key;html+=`<section class="week"><h2>${weekLabel(ws)}</h2>`}if(e.video){const v=e.video;html+=`<button class="card ${e.date===now?'today':''}" data-id="${esc(v.id)}">${thumb(v)}<div class="cardbody"><div class="date">${dateTime(v.at)}</div>${chip(v.rubric)}<div class="book">${esc(v.short||v.book)}</div><div class="title">${esc(v.title)}</div><div class="status">${v.state==='out'?`✅ вышел · ${fmt(v.views)} просмотров`:v.state==='planned'?'🗓 запланирован':'⏳ ждёт'}</div></div></button>`}else html+=`<div class="free ${e.date===now?'today':''}">🔴 ${dateShort(e.date)} — пустой слот · ${esc(e.free.rubric)}</div>`;if(e===visible.at(-1)||iso(weekStart(visible[visible.indexOf(e)+1].date))!==current)html+='</section>'}
+return html||'<p class="muted">Пока нет дат в календаре</p>'}
+function videos(){const a=(data.videos||[]).filter(v=>v.state==='out').slice();a.sort((x,y)=>sort==='views'?(Number(y.views)||0)-(Number(x.views)||0):sort==='pct'?(Number(y.pct)||-1)-(Number(x.pct)||-1):String(y.at||'').localeCompare(String(x.at||'')));
+return `<div class="sort"><button data-sort="new" class="${sort==='new'?'active':''}">Новые</button><button data-sort="views" class="${sort==='views'?'active':''}">Просмотры</button><button data-sort="pct" class="${sort==='pct'?'active':''}">Досмотр</button></div>`+(a.map(v=>`<button class="video-row" data-id="${esc(v.id)}">${thumb(v)}<div class="video-info"><div class="video-name">${esc(v.short||v.book)}</div><div class="small muted">${dateShort(v.at)}</div><div class="video-main">${fmt(v.views)} просмотров</div><div class="video-hints">${v.pct==null?'досмотр через 2–3 дня':`досмотр ${fmt(v.pct)}% · ${duration(v.avg_s)} из ${duration(v.dur_s)}`}<br>♡ ${fmt(v.likes)} · 💬 ${fmt(v.comments)} · +${fmt(v.subs)} подписчиков</div></div></button>`).join('')||'<p class="muted">Вышедших роликов пока нет</p>')}
+function render(){const u=data.updated||'';app.innerHTML=`<div class="header"><div><h1>Канал</h1><div class="small muted">подписчиков ${fmt(data.channel?.subs)} · просмотров ${fmt(data.channel?.views)} · обновлено ${u?`${u.slice(8,10)}.${u.slice(5,7)} ${u.slice(11,16)}`:'—'}</div></div><button class="refresh" id="refresh" aria-label="Обновить">↻</button></div><div class="tabs"><button data-tab="calendar" class="${tab==='calendar'?'active':''}">Календарь</button><button data-tab="videos" class="${tab==='videos'?'active':''}">Ролики</button></div>${tab==='calendar'?calendar():videos()}`;
+app.querySelector('#refresh').onclick=load;app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});app.querySelector('#past')?.addEventListener('click',()=>{showPast=!showPast;render()});app.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{sort=b.dataset.sort;render()});app.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{const v=data.videos.find(v=>v.id===b.dataset.id);if(v)open(v)})}
+function fail(){app.innerHTML='<div class="error">Открой из бота</div>'}
+async function load(){try{const keyText=new URLSearchParams(location.search).get('k');if(!keyText||!/^[A-Za-z0-9_-]{43}$/.test(keyText))throw Error('key');const keyBytes=Uint8Array.from(atob(keyText.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));if(keyBytes.length!==32)throw Error('key');const key=await crypto.subtle.importKey('raw',keyBytes,'AES-GCM',false,['decrypt']);const response=await fetch('data.txt?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('data');const raw=Uint8Array.from(atob((await response.text()).trim()),c=>c.charCodeAt(0));if(raw.length<29)throw Error('data');const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},key,raw.slice(12));data=JSON.parse(new TextDecoder().decode(plain));if(!data||!Array.isArray(data.videos))throw Error('data');render()}catch{fail()}}
+load();
+})();
+</script>
+</body>
+</html>
